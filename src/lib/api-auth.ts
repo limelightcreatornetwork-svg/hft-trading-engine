@@ -56,6 +56,7 @@ const rateLimitState = new Map<string, { count: number; resetAt: number }>();
 
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 60; // 60 requests per minute
+const RATE_LIMIT_MAX_CLIENTS = 10_000; // Max tracked clients before forced cleanup
 
 /**
  * Check if request is authenticated
@@ -116,9 +117,18 @@ function checkRateLimit(clientId: string): { allowed: boolean; remaining: number
   const now = Date.now();
   const state = rateLimitState.get(clientId);
 
-  // Clean up old entries
+  // Clean up this client's expired entry
   if (state && state.resetAt < now) {
     rateLimitState.delete(clientId);
+  }
+
+  // Evict all expired entries when Map grows too large
+  if (rateLimitState.size >= RATE_LIMIT_MAX_CLIENTS) {
+    for (const [key, val] of rateLimitState) {
+      if (val.resetAt < now) {
+        rateLimitState.delete(key);
+      }
+    }
   }
 
   const current = rateLimitState.get(clientId) || {

@@ -9,7 +9,7 @@
  */
 
 import { prisma } from './db';
-import alpaca, { submitOrder } from './alpaca';
+import { submitOrder, getLatestQuote } from './alpaca';
 import { calculateConfidence, getSuggestedLevels, ConfidenceScore } from './confidence';
 import { checkIntent } from './risk-engine';
 import { createLogger, serializeError } from './logger';
@@ -231,8 +231,8 @@ export async function getActiveManagedPositions(): Promise<ManagedPositionWithAl
   
   const pricePromises = symbols.map(async (symbol) => {
     try {
-      const quote = await alpaca.getLatestQuote(symbol);
-      return { symbol, price: (quote.BidPrice + quote.AskPrice) / 2 || quote.AskPrice || 0 };
+      const quote = await getLatestQuote(symbol);
+      return { symbol, price: quote.last || (quote.bid + quote.ask) / 2 || quote.ask || 0 };
     } catch (error) {
       log.error('Error fetching price', { symbol, ...serializeError(error) });
       return { symbol, price: 0 };

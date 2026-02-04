@@ -210,6 +210,45 @@ describe('Automation Service', () => {
       expect(result.ruleType).toBe('STOP_LOSS');
       expect(result.triggerType).toBe('DOLLAR_LOSS');
     });
+
+    it('should create a percentage-based stop loss for short position', async () => {
+      const mockRule = {
+        id: 'sl-rule-3',
+        symbol: 'AMD',
+        name: 'Stop Loss 7% - AMD',
+        enabled: true,
+        ruleType: 'STOP_LOSS',
+        triggerType: 'PERCENT_LOSS',
+        triggerValue: 7,
+        orderSide: 'buy',
+        orderType: 'market',
+        quantity: 2,
+        limitPrice: null,
+        ocoGroupId: null,
+        positionId: null,
+        entryPrice: 120,
+        status: 'active',
+        triggeredAt: null,
+        orderId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        expiresAt: null,
+      };
+
+      (mockPrisma.automationRule.create as jest.Mock).mockResolvedValue(mockRule);
+
+      const result = await createStopLossRule({
+        symbol: 'AMD',
+        quantity: 2,
+        entryPrice: 120,
+        stopLossAmount: 7,
+        isPercent: true,
+        positionSide: 'short',
+      });
+
+      expect(result.triggerType).toBe('PERCENT_LOSS');
+      expect(result.orderSide).toBe('buy');
+    });
   });
 
   describe('createTakeProfitRule', () => {
@@ -249,6 +288,84 @@ describe('Automation Service', () => {
 
       expect(result.ruleType).toBe('TAKE_PROFIT');
       expect(result.triggerType).toBe('PERCENT_GAIN');
+    });
+
+    it('should create a percentage-based take profit for short position', async () => {
+      const mockRule = {
+        id: 'tp-rule-2',
+        symbol: 'QQQ',
+        name: 'Take Profit 8% - QQQ',
+        enabled: true,
+        ruleType: 'TAKE_PROFIT',
+        triggerType: 'PERCENT_GAIN',
+        triggerValue: 8,
+        orderSide: 'buy',
+        orderType: 'market',
+        quantity: null,
+        limitPrice: null,
+        ocoGroupId: null,
+        positionId: null,
+        entryPrice: 400,
+        status: 'active',
+        triggeredAt: null,
+        orderId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        expiresAt: null,
+      };
+
+      (mockPrisma.automationRule.create as jest.Mock).mockResolvedValue(mockRule);
+
+      const result = await createTakeProfitRule({
+        symbol: 'QQQ',
+        entryPrice: 400,
+        takeProfitAmount: 8,
+        isPercent: true,
+        positionSide: 'short',
+      });
+
+      expect(result.triggerType).toBe('PERCENT_GAIN');
+      expect(result.orderSide).toBe('buy');
+    });
+
+    it('should create a dollar-based take profit for short position', async () => {
+      const mockRule = {
+        id: 'tp-rule-3',
+        symbol: 'IWM',
+        name: 'Take Profit $10 - IWM',
+        enabled: true,
+        ruleType: 'TAKE_PROFIT',
+        triggerType: 'DOLLAR_GAIN',
+        triggerValue: 190,
+        orderSide: 'buy',
+        orderType: 'market',
+        quantity: 1,
+        limitPrice: null,
+        ocoGroupId: null,
+        positionId: null,
+        entryPrice: 200,
+        status: 'active',
+        triggeredAt: null,
+        orderId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        expiresAt: null,
+      };
+
+      (mockPrisma.automationRule.create as jest.Mock).mockResolvedValue(mockRule);
+
+      const result = await createTakeProfitRule({
+        symbol: 'IWM',
+        quantity: 1,
+        entryPrice: 200,
+        takeProfitAmount: 10,
+        isPercent: false,
+        positionSide: 'short',
+      });
+
+      expect(result.triggerType).toBe('DOLLAR_GAIN');
+      expect(result.triggerValue).toBe(190);
+      expect(result.orderSide).toBe('buy');
     });
   });
 

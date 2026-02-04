@@ -5,8 +5,10 @@ import { createLogger } from '@/lib/logger';
 
 const log = createLogger('db');
 
-// Configure WebSocket for Neon serverless (only in Node.js environment)
-if (typeof globalThis.WebSocket === 'undefined') {
+// Configure WebSocket for Neon serverless in Node.js.
+// Always prefer the `ws` package over the built-in global WebSocket here:
+// Neon expects Node-style WebSocket behavior in server runtimes.
+if (typeof process !== 'undefined' && !!process.versions?.node) {
   try {
     // Dynamic require needed for conditional WebSocket polyfill
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -63,6 +65,16 @@ function createPrismaClient(): PrismaClient {
   const isPrismaAccelerate = databaseUrl.startsWith('prisma://') ||
     databaseUrl.startsWith('prisma+postgres://');
 
+  const forceNeonAdapter = process.env.PRISMA_USE_NEON_ADAPTER === 'true';
+  const isNeonUrl = (() => {
+    try {
+      const hostname = new URL(databaseUrl).hostname.toLowerCase();
+      return hostname.includes('neon.tech') || hostname.includes('neon.build');
+    } catch {
+      return false;
+    }
+  })();
+
   if (isPrismaAccelerate) {
     // For Prisma Accelerate, use standard PrismaClient configuration
     // The connection string is passed via datasource in schema.prisma
@@ -72,12 +84,17 @@ function createPrismaClient(): PrismaClient {
     });
   }
 
-  // Use Neon serverless adapter for standard postgres URLs
-  const adapter = new PrismaNeon({ connectionString: databaseUrl });
+  if (forceNeonAdapter || isNeonUrl) {
+    const adapter = new PrismaNeon({ connectionString: databaseUrl });
+    return new PrismaClient({
+      log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+      adapter,
+    });
+  }
 
+  // For non-Neon postgres URLs use the default Prisma driver.
   return new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
-    adapter,
   });
 }
 

@@ -5,24 +5,16 @@
  * and submits trades via the trade manager.
  */
 
-import alpaca from '@alpacahq/alpaca-trade-api';
-import { alpacaConfig } from './env';
 import { prisma } from './db';
 import { createStrategy } from './strategies/strategy-factory';
 import type { StrategyContext } from './strategies/types';
 import { detectRegimeCached } from './regime';
 import { createManagedPosition, type TradeRequest } from './trade-manager';
 import { updateStrategyPerformance } from './strategy-manager';
+import { getBars as getAlpacaBars } from './alpaca';
 import { createLogger, serializeError } from './logger';
 
 const log = createLogger('strategy-executor');
-
-const alpacaClient = new alpaca({
-  keyId: alpacaConfig.apiKey,
-  secretKey: alpacaConfig.apiSecret,
-  paper: alpacaConfig.isPaper,
-  baseUrl: alpacaConfig.baseUrl,
-});
 
 interface Bar {
   Timestamp: string;
@@ -49,24 +41,11 @@ export interface ExecutionResult {
  * Fetch historical bars for a symbol
  */
 async function fetchBars(symbol: string, limit: number = 50): Promise<Bar[]> {
-  const bars = await alpacaClient.getBarsV2(symbol, {
+  return getAlpacaBars(symbol, {
     timeframe: '5Min',
     limit,
     feed: 'iex',
   });
-
-  const barArray: Bar[] = [];
-  for await (const bar of bars) {
-    barArray.push({
-      Timestamp: bar.Timestamp,
-      OpenPrice: bar.OpenPrice,
-      HighPrice: bar.HighPrice,
-      LowPrice: bar.LowPrice,
-      ClosePrice: bar.ClosePrice,
-      Volume: bar.Volume,
-    });
-  }
-  return barArray;
 }
 
 /**

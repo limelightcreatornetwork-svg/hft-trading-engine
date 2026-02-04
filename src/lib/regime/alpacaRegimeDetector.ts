@@ -12,7 +12,7 @@
  * handling data fetching, caching, and singleton management.
  */
 
-import alpaca from '../alpaca';
+import { getBars, getLatestQuote } from '../alpaca';
 import { REGIME_THRESHOLDS, TA_PERIODS } from '../constants';
 import { createLogger, serializeError } from '@/lib/logger';
 
@@ -87,29 +87,12 @@ export class AlpacaRegimeDetector {
    */
   async getBars(timeframe: string = '5Min', limit: number = TA_PERIODS.BARS_FETCH): Promise<Bar[]> {
     try {
-      const bars = await alpaca.getBarsV2(
-        this.symbol,
-        {
-          timeframe,
-          limit,
-          feed: 'iex',
-        }
-      );
-
-      const barArray: Bar[] = [];
-      for await (const bar of bars) {
-        barArray.push({
-          Timestamp: bar.Timestamp,
-          OpenPrice: bar.OpenPrice,
-          HighPrice: bar.HighPrice,
-          LowPrice: bar.LowPrice,
-          ClosePrice: bar.ClosePrice,
-          Volume: bar.Volume,
-          TradeCount: bar.TradeCount,
-          VWAP: bar.VWAP,
-        });
-      }
-      return barArray;
+      const bars = await getBars(this.symbol, {
+        timeframe: timeframe as 'minute' | '1Min' | '5Min' | '15Min' | 'day' | '1D',
+        limit,
+        feed: 'iex',
+      });
+      return bars;
     } catch (error) {
       log.error('Error fetching bars', serializeError(error));
       throw error;
@@ -121,12 +104,7 @@ export class AlpacaRegimeDetector {
    */
   async getQuote(): Promise<{ bid: number; ask: number; last: number }> {
     try {
-      const quote = await alpaca.getLatestQuote(this.symbol);
-      return {
-        bid: quote.BidPrice ?? 0,
-        ask: quote.AskPrice ?? 0,
-        last: (quote.BidPrice + quote.AskPrice) / 2 || quote.AskPrice || 0,
-      };
+      return await getLatestQuote(this.symbol);
     } catch (error) {
       log.error('Error fetching quote', serializeError(error));
       return { bid: 0, ask: 0, last: 0 };

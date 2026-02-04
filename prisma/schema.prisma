@@ -6,76 +6,60 @@ datasource db {
   provider = "postgresql"
 }
 
-// Trading Intent - what the strategy wants to do
 model Intent {
-  id          String   @id @default(cuid())
-  symbol      String
-  side        String   // BUY, SELL
-  quantity    Int
-  orderType   String   // MARKET, LIMIT
-  limitPrice  Float?
-  strategy    String
-  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED, EXECUTED
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  orders      Order[]
-  riskChecks  RiskCheck[]
-
-  @@index([status])
-  @@index([symbol])
-  @@index([createdAt])
+  id         String      @id @default(cuid())
+  symbol     String
+  side       String
+  quantity   Int
+  orderType  String
+  limitPrice Float?
+  strategy   String
+  status     String      @default("PENDING")
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  orders     Order[]
+  riskChecks RiskCheck[]
 }
 
-// Risk Check Results
 model RiskCheck {
   id        String   @id @default(cuid())
   intentId  String
-  intent    Intent   @relation(fields: [intentId], references: [id])
   checkName String
   passed    Boolean
   details   String?
   createdAt DateTime @default(now())
-
-  @@index([intentId])
+  intent    Intent   @relation(fields: [intentId], references: [id])
 }
 
-// Orders submitted to broker
 model Order {
   id            String   @id @default(cuid())
   intentId      String
-  intent        Intent   @relation(fields: [intentId], references: [id])
   brokerOrderId String?  @unique
   symbol        String
   side          String
   quantity      Int
   orderType     String
   limitPrice    Float?
-  status        String   @default("PENDING") // PENDING, SUBMITTED, FILLED, PARTIALLY_FILLED, CANCELLED, REJECTED
+  status        String   @default("PENDING")
   filledQty     Int      @default(0)
   avgFillPrice  Float?
+  estimatedCost Float?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   fills         Fill[]
-
-  @@index([status])
-  @@index([symbol])
-  @@index([createdAt])
+  intent        Intent   @relation(fields: [intentId], references: [id])
 }
 
-// Individual fills
 model Fill {
   id        String   @id @default(cuid())
   orderId   String
-  order     Order    @relation(fields: [orderId], references: [id])
   quantity  Int
   price     Float
   timestamp DateTime
   createdAt DateTime @default(now())
-
-  @@index([orderId])
+  order     Order    @relation(fields: [orderId], references: [id])
 }
 
-// Current positions
 model Position {
   id           String   @id @default(cuid())
   symbol       String   @unique
@@ -86,290 +70,220 @@ model Position {
   updatedAt    DateTime @updatedAt
 }
 
-// Risk configuration
 model RiskConfig {
-  id                String   @id @default(cuid())
-  maxPositionSize   Int      @default(1000)
-  maxDailyLoss      Float    @default(1000)
-  maxOrderSize      Int      @default(100)
-  allowedSymbols    String[] @default([])
-  tradingEnabled    Boolean  @default(false)
-  // Options-specific limits
-  maxOptionsContracts    Int     @default(10)
-  maxPremiumAtRisk       Float   @default(500)
-  maxDeltaExposure       Float   @default(100)
-  minDaysToExpiration    Int     @default(1)
-  updatedAt         DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  maxPositionSize     Int      @default(1000)
+  maxDailyLoss        Float    @default(1000)
+  maxOrderSize        Int      @default(100)
+  allowedSymbols      String[] @default([])
+  tradingEnabled      Boolean  @default(false)
+  maxOptionsContracts Int      @default(10)
+  maxPremiumAtRisk    Float    @default(500)
+  maxDeltaExposure    Float    @default(100)
+  minDaysToExpiration Int      @default(1)
+  updatedAt           DateTime @updatedAt
 }
 
-// ============================================
-// OPTIONS TRADING MODELS
-// ============================================
-
-// Options Contract Definition
 model OptionsContract {
-  id              String   @id @default(cuid())
-  symbol          String   @unique  // e.g., "AAPL260207C00190000"
-  underlying      String             // e.g., "AAPL"
-  contractType    String             // CALL, PUT
-  strike          Float
-  expiration      DateTime
-  multiplier      Int      @default(100)
-  createdAt       DateTime @default(now())
-  positions       OptionsPosition[]
-  orders          OptionsOrder[]
-
-  @@index([underlying])
-  @@index([expiration])
+  id           String           @id @default(cuid())
+  symbol       String           @unique
+  underlying   String
+  contractType String
+  strike       Float
+  expiration   DateTime
+  multiplier   Int              @default(100)
+  createdAt    DateTime         @default(now())
+  orders       OptionsOrder[]
+  positions    OptionsPosition?
 }
 
-// Options Intent - what the strategy wants to do with options
 model OptionsIntent {
-  id              String   @id @default(cuid())
-  contractSymbol  String             // Options contract symbol
-  underlying      String             // Underlying symbol
-  side            String             // BUY_TO_OPEN, BUY_TO_CLOSE, SELL_TO_OPEN, SELL_TO_CLOSE
-  quantity        Int
-  orderType       String             // MARKET, LIMIT
-  limitPrice      Float?
-  strategy        String
-  maxPremiumRisk  Float?             // Max premium willing to pay/risk
-  status          String   @default("PENDING")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  orders          OptionsOrder[]
-  riskChecks      OptionsRiskCheck[]
-
-  @@index([status])
-  @@index([underlying])
-  @@index([createdAt])
+  id             String             @id @default(cuid())
+  contractSymbol String
+  underlying     String
+  side           String
+  quantity       Int
+  orderType      String
+  limitPrice     Float?
+  strategy       String
+  maxPremiumRisk Float?
+  status         String             @default("PENDING")
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  orders         OptionsOrder[]
+  riskChecks     OptionsRiskCheck[]
 }
 
-// Options Risk Check Results
 model OptionsRiskCheck {
-  id        String         @id @default(cuid())
+  id        String        @id @default(cuid())
   intentId  String
-  intent    OptionsIntent  @relation(fields: [intentId], references: [id])
   checkName String
   passed    Boolean
   details   String?
-  createdAt DateTime       @default(now())
-
-  @@index([intentId])
+  createdAt DateTime      @default(now())
+  intent    OptionsIntent @relation(fields: [intentId], references: [id])
 }
 
-// Options Orders
 model OptionsOrder {
-  id              String          @id @default(cuid())
-  intentId        String
-  intent          OptionsIntent   @relation(fields: [intentId], references: [id])
-  contractId      String
-  contract        OptionsContract @relation(fields: [contractId], references: [id])
-  brokerOrderId   String?         @unique
-  side            String
-  quantity        Int
-  orderType       String
-  limitPrice      Float?
-  status          String          @default("PENDING")
-  filledQty       Int             @default(0)
-  avgFillPrice    Float?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  fills           OptionsFill[]
-
-  @@index([status])
-  @@index([createdAt])
-  @@index([intentId])
-  @@index([contractId])
+  id            String          @id @default(cuid())
+  intentId      String
+  contractId    String
+  brokerOrderId String?         @unique
+  side          String
+  quantity      Int
+  orderType     String
+  limitPrice    Float?
+  status        String          @default("PENDING")
+  filledQty     Int             @default(0)
+  avgFillPrice  Float?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  fills         OptionsFill[]
+  contract      OptionsContract @relation(fields: [contractId], references: [id])
+  intent        OptionsIntent   @relation(fields: [intentId], references: [id])
 }
 
-// Options Fills
 model OptionsFill {
   id        String       @id @default(cuid())
   orderId   String
-  order     OptionsOrder @relation(fields: [orderId], references: [id])
   quantity  Int
   price     Float
   timestamp DateTime
   createdAt DateTime     @default(now())
-
-  @@index([orderId])
+  order     OptionsOrder @relation(fields: [orderId], references: [id])
 }
 
-// Options Positions with Greeks
 model OptionsPosition {
-  id              String          @id @default(cuid())
-  contractId      String
-  contract        OptionsContract @relation(fields: [contractId], references: [id])
-  quantity        Int             // Positive = long, Negative = short
-  avgCost         Float
-  marketValue     Float?
-  unrealizedPL    Float?
-  // Greeks
-  delta           Float?
-  gamma           Float?
-  theta           Float?
-  vega            Float?
-  impliedVol      Float?
-  updatedAt       DateTime        @updatedAt
-  greeksHistory   OptionsGreeksSnapshot[]
-
-  @@unique([contractId])
+  id            String                  @id @default(cuid())
+  contractId    String                  @unique
+  quantity      Int
+  avgCost       Float
+  marketValue   Float?
+  unrealizedPL  Float?
+  delta         Float?
+  gamma         Float?
+  theta         Float?
+  vega          Float?
+  impliedVol    Float?
+  updatedAt     DateTime                @updatedAt
+  greeksHistory OptionsGreeksSnapshot[]
+  contract      OptionsContract         @relation(fields: [contractId], references: [id])
 }
 
-// Greeks History for tracking over time
 model OptionsGreeksSnapshot {
-  id          String          @id @default(cuid())
-  positionId  String
-  position    OptionsPosition @relation(fields: [positionId], references: [id])
-  delta       Float
-  gamma       Float
-  theta       Float
-  vega        Float
-  impliedVol  Float
+  id              String          @id @default(cuid())
+  positionId      String
+  delta           Float
+  gamma           Float
+  theta           Float
+  vega            Float
+  impliedVol      Float
   underlyingPrice Float
-  timestamp   DateTime        @default(now())
-
-  @@index([positionId])
-  @@index([timestamp])
+  timestamp       DateTime        @default(now())
+  position        OptionsPosition @relation(fields: [positionId], references: [id])
 }
 
-// Portfolio-level Greeks Summary
 model PortfolioGreeks {
-  id          String   @id @default(cuid())
-  netDelta    Float
-  netGamma    Float
-  netTheta    Float
-  netVega     Float
-  timestamp   DateTime @default(now())
-
-  @@index([timestamp])
+  id        String   @id @default(cuid())
+  netDelta  Float
+  netGamma  Float
+  netTheta  Float
+  netVega   Float
+  timestamp DateTime @default(now())
 }
 
-// ============================================
-// CONFIDENCE-BASED TRADING MODELS
-// ============================================
-
-// Managed Position with confidence scoring and TP/SL
 model ManagedPosition {
-  id            String   @id @default(cuid())
-  symbol        String
-  side          String   // buy/sell
-  quantity      Float
-  entryPrice    Float
-  confidence    Int      // 1-10
-  takeProfitPct Float    // e.g., 2.0 for 2%
-  stopLossPct   Float    // e.g., 1.0 for 1%
-  timeStopHours Float    // e.g., 4.0 for 4 hours
-  trailingStopPct Float? // Optional trailing stop percentage
-  highWaterMark Float?   // Highest price reached (for trailing stop)
-  enteredAt     DateTime @default(now())
-  closedAt      DateTime?
-  closePrice    Float?
-  closeReason   String?  // TP_HIT, SL_HIT, TIME_STOP, MANUAL, TRAILING_STOP
-  status        String   @default("active") // active/closed/alerted
-  pnl           Float?
-  pnlPct        Float?
-  alerts        Alert[]
-  
-  // Confidence scoring breakdown (stored for analysis)
-  technicalScore    Int?
-  riskRewardScore   Int?
-  marketCondScore   Int?
-  timeOfDayScore    Int?
-
-  strategyId    String?
-
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String    @id @default(cuid())
+  symbol          String
+  side            String
+  quantity        Float
+  entryPrice      Float
+  confidence      Int
+  takeProfitPct   Float
+  stopLossPct     Float
+  timeStopHours   Float
+  trailingStopPct Float?
+  highWaterMark   Float?
+  enteredAt       DateTime  @default(now())
+  closedAt        DateTime?
+  closePrice      Float?
+  closeReason     String?
+  status          String    @default("active")
+  pnl             Float?
+  pnlPct          Float?
+  technicalScore  Int?
+  riskRewardScore Int?
+  marketCondScore Int?
+  timeOfDayScore  Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  alerts          Alert[]
 
   @@index([symbol])
   @@index([status])
   @@index([enteredAt])
-  @@index([strategyId])
 }
 
-// Alert for managed positions
 model Alert {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
   positionId  String
-  type        String   // TP_HIT, SL_HIT, TIME_STOP, REVIEW, TRAILING_TRIGGERED
+  type        String
   message     String
-  triggered   Boolean  @default(false)
+  triggered   Boolean         @default(false)
   triggeredAt DateTime?
-  dismissed   Boolean  @default(false)
+  dismissed   Boolean         @default(false)
   dismissedAt DateTime?
+  createdAt   DateTime        @default(now())
   position    ManagedPosition @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
 
   @@index([positionId])
   @@index([triggered])
   @@index([type])
 }
 
-// ============================================
-// RESEARCH, STRATEGY & ANALYSIS MODELS
-// ============================================
-
-// Trading Strategy
 model Strategy {
   id              String   @id @default(cuid())
   name            String
   description     String?
-  type            String   @default("manual") // manual, momentum, meanReversion, breakout
-  entryConditions Json     // { indicators: [...], thresholds: [...] }
-  exitConditions  Json     // { stopLoss: %, takeProfit: %, trailingStop: % }
-  positionSizing  Json     // { method: "fixed"|"kelly"|"percent", value: ... }
-  riskParams      Json     // { maxLoss: %, maxPositions: n }
+  type            String   @default("manual")
+  entryConditions Json
+  exitConditions  Json
+  positionSizing  Json
+  riskParams      Json
   symbols         String[] @default([])
   isActive        Boolean  @default(false)
-  backtestResults Json?    // { returns: %, sharpe: n, winRate: % }
-  allocatedCapital Float   @default(10000)
-  maxPositionSize  Float   @default(1000)
-  riskPerTrade     Float   @default(0.02)
-  enabled          Boolean @default(false)
-  totalPnl         Float   @default(0)
-  totalTrades      Int     @default(0)
-  winningTrades    Int     @default(0)
-  losingTrades     Int     @default(0)
+  backtestResults Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
-
-  @@index([isActive])
-  @@index([type])
-  @@index([enabled])
 }
 
-// Watchlist
 model Watchlist {
   id        String   @id @default(cuid())
   name      String   @default("Default")
   symbols   String[]
-  notes     Json?    // { "AAPL": "watching for breakout", ... }
+  notes     Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
-// Analysis Snapshot (daily portfolio metrics)
 model AnalysisSnapshot {
-  id              String   @id @default(cuid())
-  date            DateTime @unique
-  totalValue      Float
-  dailyPnl        Float
-  totalPnl        Float
-  winRate         Float?
-  sharpeRatio     Float?
-  maxDrawdown     Float?
-  tradesCount     Int      @default(0)
-  winningTrades   Int      @default(0)
-  losingTrades    Int      @default(0)
-  avgWin          Float?
-  avgLoss         Float?
-  positionsJson   Json?    // Snapshot of positions
-  createdAt       DateTime @default(now())
+  id            String   @id @default(cuid())
+  date          DateTime @unique
+  totalValue    Float
+  dailyPnl      Float
+  totalPnl      Float
+  winRate       Float?
+  sharpeRatio   Float?
+  maxDrawdown   Float?
+  tradesCount   Int      @default(0)
+  winningTrades Int      @default(0)
+  losingTrades  Int      @default(0)
+  avgWin        Float?
+  avgLoss       Float?
+  positionsJson Json?
+  createdAt     DateTime @default(now())
 }
 
-// Market News Cache
 model NewsItem {
   id          String   @id @default(cuid())
   headline    String
@@ -377,7 +291,7 @@ model NewsItem {
   url         String   @unique
   source      String
   symbols     String[] @default([])
-  sentiment   Float?   // -1 to 1
+  sentiment   Float?
   publishedAt DateTime
   fetchedAt   DateTime @default(now())
 
@@ -385,68 +299,49 @@ model NewsItem {
   @@index([symbols])
 }
 
-// Technical Indicator Cache
 model TechnicalData {
-  id        String   @id @default(cuid())
-  symbol    String
-  timeframe String   @default("1D")
-  rsi       Float?
-  macd      Float?
+  id         String   @id @default(cuid())
+  symbol     String
+  timeframe  String   @default("1D")
+  rsi        Float?
+  macd       Float?
   macdSignal Float?
-  sma20     Float?
-  sma50     Float?
-  sma200    Float?
-  ema12     Float?
-  ema26     Float?
-  atr       Float?
-  volume    Float?
-  timestamp DateTime
-  updatedAt DateTime @updatedAt
+  sma20      Float?
+  sma50      Float?
+  sma200     Float?
+  ema12      Float?
+  ema26      Float?
+  atr        Float?
+  volume     Float?
+  timestamp  DateTime
+  updatedAt  DateTime @updatedAt
 
   @@unique([symbol, timeframe, timestamp])
   @@index([symbol])
 }
 
-// ============================================
-// TRADING BOT AUTOMATION MODELS
-// ============================================
-
-// Automation Rule - defines automated trading behavior
 model AutomationRule {
-  id              String   @id @default(cuid())
-  symbol          String
-  name            String
-  enabled         Boolean  @default(true)
-  ruleType        String   // LIMIT_ORDER, STOP_LOSS, TAKE_PROFIT, OCO, TRAILING_STOP
-  
-  // Trigger conditions
-  triggerType     String   // PRICE_ABOVE, PRICE_BELOW, PERCENT_GAIN, PERCENT_LOSS, DOLLAR_GAIN, DOLLAR_LOSS
-  triggerValue    Float    // Price target or percentage/dollar amount
-  
-  // Order details when triggered
-  orderSide       String   // buy, sell
-  orderType       String   // market, limit, stop, stop_limit
-  quantity        Float?   // null = full position
-  limitPrice      Float?   // For limit orders
-  
-  // OCO linking
-  ocoGroupId      String?  // Links OCO orders together
-  
-  // Position tracking
-  positionId      String?  // Link to specific position
-  entryPrice      Float?   // Reference price for % calculations
-  
-  // Execution tracking
-  status          String   @default("active") // active, triggered, cancelled, expired
-  triggeredAt     DateTime?
-  orderId         String?  // Alpaca order ID when triggered
-  
-  // Metadata
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  expiresAt       DateTime? // Optional expiration
-  
-  executions      AutomationExecution[]
+  id           String                @id @default(cuid())
+  symbol       String
+  name         String
+  enabled      Boolean               @default(true)
+  ruleType     String
+  triggerType  String
+  triggerValue Float
+  orderSide    String
+  orderType    String
+  quantity     Float?
+  limitPrice   Float?
+  ocoGroupId   String?
+  positionId   String?
+  entryPrice   Float?
+  status       String                @default("active")
+  triggeredAt  DateTime?
+  orderId      String?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  expiresAt    DateTime?
+  executions   AutomationExecution[]
 
   @@index([symbol])
   @@index([status])
@@ -454,60 +349,50 @@ model AutomationRule {
   @@index([ocoGroupId])
 }
 
-// Automation Execution Log
 model AutomationExecution {
-  id            String   @id @default(cuid())
+  id            String         @id @default(cuid())
   ruleId        String
-  rule          AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
-  
-  triggerPrice  Float    // Price that triggered the rule
-  executedPrice Float?   // Actual fill price
+  triggerPrice  Float
+  executedPrice Float?
   quantity      Float
-  orderId       String?  // Alpaca order ID
-  orderStatus   String   // pending, filled, cancelled, failed
-  
+  orderId       String?
+  orderStatus   String
   errorMessage  String?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime       @default(now())
+  rule          AutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
 
   @@index([ruleId])
-  @@index([orderStatus])
   @@index([createdAt])
 }
 
-// Position Snapshot for monitoring
 model PositionSnapshot {
-  id            String   @id @default(cuid())
-  symbol        String
-  quantity      Float
-  avgEntryPrice Float
-  currentPrice  Float
-  marketValue   Float
-  unrealizedPL  Float
+  id              String   @id @default(cuid())
+  symbol          String
+  quantity        Float
+  avgEntryPrice   Float
+  currentPrice    Float
+  marketValue     Float
+  unrealizedPL    Float
   unrealizedPLPct Float
-  timestamp     DateTime @default(now())
+  timestamp       DateTime @default(now())
 
   @@index([symbol])
   @@index([timestamp])
 }
 
-// ============================================
-// AUDIT LOGGING
-// ============================================
-
-// Audit Log for security and compliance tracking
 model AuditLog {
-  id          String   @id @default(cuid())
-  action      String   // ORDER_SUBMITTED, KILL_SWITCH_ACTIVATED, etc.
-  userId      String?  // Optional user identifier
-  clientId    String?  // API client identifier
-  symbol      String?  // Related trading symbol
-  orderId     String?  // Related order ID
-  intentId    String?  // Related intent ID
-  positionId  String?  // Related position ID
-  details     String?  // JSON string with additional details
-  ipAddress   String?  // Client IP address
-  userAgent   String?  // Client user agent
-  createdAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  action     String
+  userId     String?
+  clientId   String?
+  symbol     String?
+  orderId    String?
+  intentId   String?
+  positionId String?
+  details    String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
 
   @@index([action])
   @@index([userId])
@@ -515,51 +400,43 @@ model AuditLog {
   @@index([createdAt])
 }
 
-// ============================================
-// PERFORMANCE MONITORING MODELS
-// ============================================
-
-// API Latency Metrics
 model ApiLatencyMetric {
-  id          String   @id @default(cuid())
-  endpoint    String   // e.g., "/api/orders"
-  method      String   // GET, POST, PUT, DELETE
-  latencyMs   Int      // Response time in milliseconds
-  statusCode  Int      // HTTP status code
-  timestamp   DateTime @default(now())
+  id         String   @id @default(cuid())
+  endpoint   String
+  method     String
+  latencyMs  Int
+  statusCode Int
+  timestamp  DateTime @default(now())
 
   @@index([endpoint])
   @@index([timestamp])
   @@index([statusCode])
 }
 
-// Database Query Metrics
 model QueryMetric {
-  id          String   @id @default(cuid())
-  operation   String   // e.g., "findMany", "create", "update"
-  model       String   // e.g., "Order", "Position"
-  latencyMs   Int      // Query execution time in milliseconds
-  isSlow      Boolean  @default(false) // True if > 100ms
-  details     String?  // Optional query details (JSON)
-  timestamp   DateTime @default(now())
+  id        String   @id @default(cuid())
+  operation String
+  model     String
+  latencyMs Int
+  isSlow    Boolean  @default(false)
+  details   String?
+  timestamp DateTime @default(now())
 
   @@index([model])
   @@index([isSlow])
   @@index([timestamp])
 }
 
-// Order Execution Metrics (hourly aggregates)
 model OrderExecutionMetric {
   id              String   @id @default(cuid())
-  hourStart       DateTime // Start of the hour
-  submitted       Int      @default(0) // Orders submitted
-  filled          Int      @default(0) // Orders filled
-  cancelled       Int      @default(0) // Orders cancelled
-  rejected        Int      @default(0) // Orders rejected
-  partialFills    Int      @default(0) // Partial fills
-  totalFillTimeMs Int      @default(0) // Total fill time for calculating average
+  hourStart       DateTime @unique
+  submitted       Int      @default(0)
+  filled          Int      @default(0)
+  cancelled       Int      @default(0)
+  rejected        Int      @default(0)
+  partialFills    Int      @default(0)
+  totalFillTimeMs Int      @default(0)
   timestamp       DateTime @default(now())
 
-  @@unique([hourStart])
   @@index([hourStart])
 }

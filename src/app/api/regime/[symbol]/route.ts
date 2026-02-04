@@ -4,7 +4,7 @@ import {
   MarketDataInput,
   RegimeResult,
 } from '@/lib/regime/index';
-import alpaca from '@/lib/alpaca';
+import { getBars, getLatestQuote } from '@/lib/alpaca';
 import { apiHandler, apiSuccess, apiError } from '@/lib/api-helpers';
 import { createLogger, serializeError } from '@/lib/logger';
 
@@ -30,26 +30,12 @@ interface AlpacaBar {
  */
 async function fetchAlpacaBars(symbol: string, limit: number = 50): Promise<AlpacaBar[]> {
   try {
-    const bars = await alpaca.getBarsV2(symbol, {
+    const bars = await getBars(symbol, {
       timeframe: '5Min',
       limit,
       feed: 'iex',
     });
-
-    const barArray: AlpacaBar[] = [];
-    for await (const bar of bars) {
-      barArray.push({
-        Timestamp: bar.Timestamp,
-        OpenPrice: bar.OpenPrice,
-        HighPrice: bar.HighPrice,
-        LowPrice: bar.LowPrice,
-        ClosePrice: bar.ClosePrice,
-        Volume: bar.Volume,
-        TradeCount: bar.TradeCount,
-        VWAP: bar.VWAP,
-      });
-    }
-    return barArray;
+    return bars;
   } catch (error) {
     log.error('Error fetching bars', { symbol, ...serializeError(error) });
     return [];
@@ -113,7 +99,7 @@ async function fetchMarketData(symbol: string): Promise<MarketDataInput> {
     // Fetch real historical bars and quote in parallel
     const [bars, quote] = await Promise.all([
       fetchAlpacaBars(symbol, 50),
-      alpaca.getLatestQuote(symbol).catch(() => null),
+      getLatestQuote(symbol).catch(() => null),
     ]);
 
     // If no bars, fall back to generated data
@@ -131,10 +117,10 @@ async function fetchMarketData(symbol: string): Promise<MarketDataInput> {
 
     // Get current price and quote data
     const currentPrice = closes[closes.length - 1];
-    const bidPrice = quote?.BidPrice ?? currentPrice * 0.9995;
-    const askPrice = quote?.AskPrice ?? currentPrice * 1.0005;
-    const bidSize = quote?.BidSize ?? 100;
-    const askSize = quote?.AskSize ?? 100;
+    const bidPrice = quote?.bid ?? currentPrice * 0.9995;
+    const askPrice = quote?.ask ?? currentPrice * 1.0005;
+    const bidSize = 100;
+    const askSize = 100;
 
     // Calculate spread metrics
     const currentSpread = askPrice - bidPrice;

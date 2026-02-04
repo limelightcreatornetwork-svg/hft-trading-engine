@@ -77,14 +77,20 @@ function calculateAvgHoldingTime(
 export const GET = apiHandler(async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const period = (searchParams.get('period') || '1M') as
+    const rawPeriod = searchParams.get('period');
+    const rawTimeframe = searchParams.get('timeframe');
+    const period = (['1M', '3M', '6M', '1A', 'all', 'intraday'].includes(rawPeriod || '')
+      ? rawPeriod
+      : '1M') as
       | '1M'
       | '3M'
       | '6M'
       | '1A'
       | 'all'
       | 'intraday';
-    const timeframe = (searchParams.get('timeframe') || '1D') as
+    const timeframe = (['1Min', '5Min', '15Min', '1H', '1D'].includes(rawTimeframe || '')
+      ? rawTimeframe
+      : '1D') as
       | '1Min'
       | '5Min'
       | '15Min'
@@ -94,7 +100,7 @@ export const GET = apiHandler(async function GET(request: NextRequest) {
     const [account, history, activities] = await Promise.all([
       getAccount(),
       getPortfolioHistory({ period, timeframe }),
-      getAccountActivities({ activityTypes: 'FILL', direction: 'desc', pageSize: 200 }),
+      getAccountActivities({ activityTypes: 'FILL', direction: 'desc', pageSize: 100 }),
     ]);
 
     const equitySeries = history?.equity || [];
